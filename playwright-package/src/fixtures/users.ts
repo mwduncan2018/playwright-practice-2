@@ -41,8 +41,8 @@ function createPageObjects<PageObjects>(pageObjects: PageObjectList<PageObjects>
 
 export function testWithUsers<UserName extends string, PageObjects>(options: UsersOptions<UserName, PageObjects>) {
   // Without this, a misspelled value would quietly mean pki.
-  if (!['pki', 'password'].includes(process.env.TEST_SIGN_IN || 'pki')) throw new Error('TEST_SIGN_IN must be pki or password');
-  const signInWithPassword = process.env.TEST_SIGN_IN === 'password';
+  if (!['pki', 'password'].includes(process.env.TEST_KEYCLOAK_SIGN_IN_METHOD || 'pki')) throw new Error('TEST_KEYCLOAK_SIGN_IN_METHOD must be pki or password');
+  const signInWithPassword = process.env.TEST_KEYCLOAK_SIGN_IN_METHOD === 'password';
   const reuseMinutes = Number(process.env.TEST_REUSE_SIGN_IN_MINUTES || 0);
   if (process.env.TEST_REUSE_SIGN_IN_MINUTES && !(reuseMinutes > 0)) throw new Error('TEST_REUSE_SIGN_IN_MINUTES must be a number above 0, such as 10');
   // Each worker is a process of its own that runs one test at a time, so two tests never use a saved session at once.
@@ -73,7 +73,7 @@ export function testWithUsers<UserName extends string, PageObjects>(options: Use
         onLoginPage = await keycloakPage.passwordInput.isVisible();
       }
       if (onLoginPage) {
-        if (!signInWithPassword) throw new Error('User was not signed in by certificate. Check TEST_SIGN_IN and TEST_KEYCLOAK_URL in .env');
+        if (!signInWithPassword) throw new Error('User was not signed in by certificate. Check TEST_KEYCLOAK_SIGN_IN_METHOD and TEST_KEYCLOAK_URL in .env');
         signedInAt = Date.now();
         await keycloakPage.usernameInput.fill(account.username);
         await keycloakPage.passwordInput.fill(password);

@@ -97,7 +97,7 @@ When('the admin user opens the Products page', async ({ adminUser }) => {
 
 1. The fixture opens a browser context. For PKI, it attaches the user's certificate, which is offered only to Keycloak.
 2. It goes to the app, which redirects to Keycloak.
-3. With `TEST_SIGN_IN=pki`, Keycloak signs the user in from the certificate. With `TEST_SIGN_IN=password`, the fixture fills in Keycloak's login page.
+3. With `TEST_KEYCLOAK_SIGN_IN_METHOD=pki`, Keycloak signs the user in from the certificate. With `TEST_KEYCLOAK_SIGN_IN_METHOD=password`, the fixture fills in Keycloak's login page.
 4. It waits until the app shows that someone is signed in, then hands the user to the steps.
 
 **How this meets the key requirements**
@@ -147,7 +147,7 @@ After that, consumers write only features, steps and page objects.
 
 ## 5. Adding another authentication method
 
-1. Add a new value for `TEST_SIGN_IN`.
+1. Add a new value for `TEST_KEYCLOAK_SIGN_IN_METHOD`.
 2. Add that method's sign-in code to the package's user fixture.
 3. Release a new version.
 

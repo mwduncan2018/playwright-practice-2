@@ -20,7 +20,7 @@ the `playwright-practice-2` repo.
    Keycloak then sends the browser back signed in.
 4. It waits for what the consumer named, such as the app's user menu, and hands the user to the steps.
 
-One environment variable, `TEST_SIGN_IN`, picks `pki` or `password` for the whole run, because it depends on the
+One environment variable, `TEST_KEYCLOAK_SIGN_IN_METHOD`, picks `pki` or `password` for the whole run, because it depends on the
 environment, not on the test. The features, steps and page objects are the same either way.
 
 Every test signs its users in, unless `TEST_REUSE_SIGN_IN_MINUTES` is set. Then tests that run in the same Playwright
@@ -30,7 +30,7 @@ worker share a sign-in: see "Reusing a sign-in" below.
 
 | Question | What it changes |
 | --- | --- |
-| Which environments sign in with certificates, and which with passwords? | `TEST_SIGN_IN` in each environment |
+| Which environments sign in with certificates, and which with passwords? | `TEST_KEYCLOAK_SIGN_IN_METHOD` in each environment |
 | In a password environment, does Keycloak still ask the browser for a certificate before the login page? | If so, password sign-in may hang, as Chrome and Edge do here, on Windows with certificates installed: see "A password environment that still asks for a certificate" below |
 | Do passwords need a second step, such as a one-time code? | This code doesn't cover one: `testWithUsers()` would need a step for it |
 | Are the usernames the same in every environment? | If not, they belong in environment variables, like the passwords, not in each consumer's `fixtures.ts` |
@@ -49,7 +49,7 @@ worker share a sign-in: see "Reusing a sign-in" below.
 | What | Here | Yours |
 | --- | --- | --- |
 | The package's npm name | `our-test-package` | |
-| How users sign in | `TEST_SIGN_IN`: `pki` or `password` | |
+| How users sign in | `TEST_KEYCLOAK_SIGN_IN_METHOD`: `pki` or `password` | |
 | How long tests share a sign-in | `TEST_REUSE_SIGN_IN_MINUTES`, or not set | |
 | Each user's password | `TEST_ADMIN_USER_PASSWORD` and so on, read in each consumer's `fixtures.ts` | |
 | Keycloak's address | `TEST_KEYCLOAK_URL` | |
@@ -205,8 +205,8 @@ function createPageObjects<PageObjects>(pageObjects: PageObjectList<PageObjects>
 
 export function testWithUsers<UserName extends string, PageObjects>(options: UsersOptions<UserName, PageObjects>) {
   // Without this, a misspelled value would quietly mean pki.
-  if (!['pki', 'password'].includes(process.env.TEST_SIGN_IN || 'pki')) throw new Error('TEST_SIGN_IN must be pki or password');
-  const signInWithPassword = process.env.TEST_SIGN_IN === 'password';
+  if (!['pki', 'password'].includes(process.env.TEST_KEYCLOAK_SIGN_IN_METHOD || 'pki')) throw new Error('TEST_KEYCLOAK_SIGN_IN_METHOD must be pki or password');
+  const signInWithPassword = process.env.TEST_KEYCLOAK_SIGN_IN_METHOD === 'password';
   const reuseMinutes = Number(process.env.TEST_REUSE_SIGN_IN_MINUTES || 0);
   if (process.env.TEST_REUSE_SIGN_IN_MINUTES && !(reuseMinutes > 0)) throw new Error('TEST_REUSE_SIGN_IN_MINUTES must be a number above 0, such as 10');
   // Each worker is a process of its own that runs one test at a time, so two tests never use a saved session at once.
@@ -237,7 +237,7 @@ export function testWithUsers<UserName extends string, PageObjects>(options: Use
         onLoginPage = await keycloakPage.passwordInput.isVisible();
       }
       if (onLoginPage) {
-        if (!signInWithPassword) throw new Error('User was not signed in by certificate. Check TEST_SIGN_IN and TEST_KEYCLOAK_URL in .env');
+        if (!signInWithPassword) throw new Error('User was not signed in by certificate. Check TEST_KEYCLOAK_SIGN_IN_METHOD and TEST_KEYCLOAK_URL in .env');
         signedInAt = Date.now();
         await keycloakPage.usernameInput.fill(account.username);
         await keycloakPage.passwordInput.fill(password);
@@ -256,7 +256,7 @@ export function testWithUsers<UserName extends string, PageObjects>(options: Use
 
 - `testWithUsers()` makes one fixture per entry in `users`, named by its key, such as `adminUser`. Each consumer names
   its own users and gives each one's certificate file, username and password, so the package assumes no roles or users.
-- `TEST_SIGN_IN` decides between the two ways to sign in. Leaving it out means certificates. A misspelled value stops the
+- `TEST_KEYCLOAK_SIGN_IN_METHOD` decides between the two ways to sign in. Leaving it out means certificates. A misspelled value stops the
   run before any test starts, because bddgen loads each consumer's `fixtures.ts`, which calls `testWithUsers()`. Your
   config has to load the consumer's `.env` first, as this repo's does.
 - With passwords, a user whose password is missing, blank or only spaces stops the test. Only the users a scenario asks
@@ -501,7 +501,7 @@ checking and autocomplete for these functions.
    [USER_FIXTURES_EXAMPLE.md](USER_FIXTURES_EXAMPLE.md). In its pipeline, set the sign-in variables as CI
    variables, with the passphrase and passwords masked.
 3. **One scenario:** a step that asks for one user and does one thing. Run it alone.
-4. **The other way to sign in:** run that scenario again in an environment that uses it, with `TEST_SIGN_IN` changed.
+4. **The other way to sign in:** run that scenario again in an environment that uses it, with `TEST_KEYCLOAK_SIGN_IN_METHOD` changed.
 5. **Then the rest:** more users, then more scenarios.
 6. **Reusing sign-ins, if signing in is slow:** once everything passes without it, go through "Before you turn on
    reuse" above, then set `TEST_REUSE_SIGN_IN_MINUTES`.
@@ -529,15 +529,15 @@ yarn playwright test --grep "@smoke"
 | --- | --- |
 | `ENOENT: no such file or directory, open '…\Test Admin T001.p12'` | The file isn't there: check the certificate folder variable, and the file name in the consumer's `users` |
 | `browser.newContext: Failed to load client certificate: mac verify failure` | The passphrase is wrong, or the file is PEM rather than `.p12` or `.pfx` |
-| `page.goto: net::ERR_ABORTED`, after 90 seconds | Keycloak asked for a certificate and the browser stopped there, as Chrome and Edge do on Windows with certificates installed: check `TEST_KEYCLOAK_URL`, and that `TEST_SIGN_IN` isn't `password` where PKI is on |
+| `page.goto: net::ERR_ABORTED`, after 90 seconds | Keycloak asked for a certificate and the browser stopped there, as Chrome and Edge do on Windows with certificates installed: check `TEST_KEYCLOAK_URL`, and that `TEST_KEYCLOAK_SIGN_IN_METHOD` isn't `password` where PKI is on |
 | `page.goto: net::ERR_HTTP2_PROTOCOL_ERROR` | Keycloak refused the certificate, such as one another CA signed |
 | `adminUser is signed in.` failed | Sign-in didn't finish within 60 seconds. Open the failure's trace in the HTML report: "Invalid username or password." means one of those is wrong, oauth2-proxy's error page means the proxy failed, the app's own page means the app refused the user, and a confirmation page means `testWithUsers()` needs to select Continue. If the app is signed in, `visibleWhenSignedIn` names the wrong locator. |
-| `TEST_SIGN_IN must be pki or password` | `TEST_SIGN_IN` is misspelled |
+| `TEST_KEYCLOAK_SIGN_IN_METHOD must be pki or password` | `TEST_KEYCLOAK_SIGN_IN_METHOD` is misspelled |
 | `TEST_REUSE_SIGN_IN_MINUTES must be a number above 0, such as 10` | Give it a number of minutes, or leave it blank for a sign-in in every test |
 | A test gets 401 errors or is sent to Keycloak partway through, with `TEST_REUSE_SIGN_IN_MINUTES` set | The session or its access token ran out during the test: turn reuse off, and check the limits in "Before you turn on reuse" |
 | `User has no password. …` | A user the scenario asks for has a password variable that's missing or blank, or the consumer's `fixtures.ts` reads a different one |
 | `Certificate settings are missing. …` | Keycloak's address, the certificate folder or the passphrase is missing or blank |
-| `User was not signed in by certificate. …` | Keycloak showed its login page, so it got no certificate: `TEST_SIGN_IN` is `pki` where PKI is off, or `TEST_KEYCLOAK_URL` is wrong |
+| `User was not signed in by certificate. …` | Keycloak showed its login page, so it got no certificate: `TEST_KEYCLOAK_SIGN_IN_METHOD` is `pki` where PKI is off, or `TEST_KEYCLOAK_URL` is wrong |
 | A scenario fails because a user has the wrong access | The user's certificate file or username may belong to someone else: check the consumer's `users` |
 | A type error on `clientCertificates` | Playwright is older than 1.46 |
 | `Can't guess test instance for: …` from bddgen | The config has no `importTestFrom` |

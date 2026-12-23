@@ -27,7 +27,7 @@ The stack: each app sits behind `oauth2-proxy` (cookie sessions), which sends th
   default).
 - **With PKI off,** Keycloak shows its login page, and the user types a username and password.
 
-`TEST_SIGN_IN`, `pki` or `password`, tells the tests which one the environment uses. It's one setting for the whole run,
+`TEST_KEYCLOAK_SIGN_IN_METHOD`, `pki` or `password`, tells the tests which one the environment uses. It's one setting for the whole run,
 because it depends on the environment, not on the test.
 
 Sign-in lives in the test package, `our-test-package`, built in `playwright-package` (see the README's

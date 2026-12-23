@@ -60,7 +60,7 @@ workspace folder, which can be a parent of the repo. Only the reporter is the pa
 ### `.env`
 
 It sets the `TEST_*` variables for local runs. Each consumer's `.env.example` lists them, and its README says what each
-one does. `TEST_SIGN_IN` picks how users sign in: `pki`, with their certificates, or `password`, on Keycloak's login
+one does. `TEST_KEYCLOAK_SIGN_IN_METHOD` picks how users sign in: `pki`, with their certificates, or `password`, on Keycloak's login
 page. The certificates are in `certs/`, the folder `TEST_CERTIFICATE_FOLDER` names. `TEST_REUSE_SIGN_IN_MINUTES` lets
 tests share a sign-in: see "Reusing a sign-in" below.
 
@@ -118,9 +118,9 @@ The full versions are [Super Catalog's](../playwright-super-catalog/fixtures.ts)
 
 `testWithUsers()` returns `test` with one fixture per user. When a scenario asks for a user, the fixture:
 
-1. Opens a browser context. With `TEST_SIGN_IN=pki`, or when it isn't set, the context has the user's certificate,
+1. Opens a browser context. With `TEST_KEYCLOAK_SIGN_IN_METHOD=pki`, or when it isn't set, the context has the user's certificate,
    offered only to Keycloak: `certificate()` finds the file in `TEST_CERTIFICATE_FOLDER`, with
-   `TEST_CERTIFICATE_PASSPHRASE`, and `newCertificateContext()` opens the context. With `TEST_SIGN_IN=password`, it's a
+   `TEST_CERTIFICATE_PASSPHRASE`, and `newCertificateContext()` opens the context. With `TEST_KEYCLOAK_SIGN_IN_METHOD=password`, it's a
    plain context.
 2. Creates every page object on a new page, and goes to the app, which sends the browser to Keycloak.
 3. Signs in. With a certificate, Keycloak does that by itself. With a password, the fixture fills in Keycloak's login
@@ -133,11 +133,11 @@ Mistakes in the settings stop at once, with a message that says what to fix:
 
 | The mistake | The message |
 | --- | --- |
-| `TEST_SIGN_IN` is misspelled. No test runs | `TEST_SIGN_IN must be pki or password` |
+| `TEST_KEYCLOAK_SIGN_IN_METHOD` is misspelled. No test runs | `TEST_KEYCLOAK_SIGN_IN_METHOD must be pki or password` |
 | `TEST_REUSE_SIGN_IN_MINUTES` isn't a number above 0. No test runs | `TEST_REUSE_SIGN_IN_MINUTES must be a number above 0, such as 10` |
 | `password`: the user's password is missing, blank or only spaces | `User has no password. Set the password in .env` |
 | `pki`: a certificate setting is missing or blank | `Certificate settings are missing. Set TEST_KEYCLOAK_URL, TEST_CERTIFICATE_FOLDER and TEST_CERTIFICATE_PASSPHRASE in .env` |
-| `pki`: Keycloak shows its login page, because it got no certificate | `User was not signed in by certificate. Check TEST_SIGN_IN and TEST_KEYCLOAK_URL in .env` |
+| `pki`: Keycloak shows its login page, because it got no certificate | `User was not signed in by certificate. Check TEST_KEYCLOAK_SIGN_IN_METHOD and TEST_KEYCLOAK_URL in .env` |
 
 Each user fixture has a 90-second timeout of its own, apart from the test's, for apps that take a long time to sign in.
 

@@ -112,7 +112,7 @@ A variable set in the shell overrides `.env`. A pipeline has no `.env`, so it mu
 | `TEST_WORKERS`         | How many tests run at once                     | A whole number, not a percentage                    | Half the CPU cores               |
 | `TEST_TRACE`           | When a test's trace is recorded and kept       | A trace mode, listed in `.env.example`              | `on-first-retry`                 |
 | `TEST_HISTORY_KEEP`    | How many local runs `playwright-history` keeps | A whole number                                      | `20`                             |
-| `TEST_SIGN_IN`         | How users sign in to Keycloak                  | `pki` or `password`                                 | `pki`                            |
+| `TEST_KEYCLOAK_SIGN_IN_METHOD` | How users sign in to Keycloak                  | `pki` or `password`                                 | `pki`                            |
 | `TEST_REUSE_SIGN_IN_MINUTES` | How long tests in the same worker share a sign-in | A number of minutes, such as `10`        | Every test signs in              |
 | `TEST_KEYCLOAK_URL`    | Keycloak's address, which asks for certificates | A full URL, like `https://localhost:8443`          | Signing in with `pki` fails      |
 | `TEST_CERTIFICATE_FOLDER` | The folder of the accounts' `.p12` files    | A path from this folder: `certs`                     | Signing in with `pki` fails      |
@@ -121,7 +121,7 @@ A variable set in the shell overrides `.env`. A pipeline has no `.env`, so it mu
 | `TEST_STANDARD_USER_PASSWORD` | standard1's password                    | The local one is in `.env.example`                  | Signing in with `password` fails |
 | `TEST_STANDARD_SIDE_USER_PASSWORD` | standard2's password               | The local one is in `.env.example`                  | Signing in with `password` fails |
 
-- `TEST_SIGN_IN` has to match how the environment's Keycloak signs people in. Locally that's `pki`, unless you turn PKI
+- `TEST_KEYCLOAK_SIGN_IN_METHOD` has to match how the environment's Keycloak signs people in. Locally that's `pki`, unless you turn PKI
   off: see "Turn PKI off or on" in the README at the repo root. A misspelled value stops the run. A
   password or certificate setting that's missing or blank stops the tests that need it, with a message that says what to
   set.
@@ -315,8 +315,8 @@ the API.
 Each user signs in on demand in a fresh browser context of their own. By default every test signs in, and nothing is
 saved between tests. Where signing in is slow, `TEST_REUSE_SIGN_IN_MINUTES` lets tests in the same worker share a sign-in:
 see "Reusing a sign-in" in [MULTI_USER_PKI_AUTH.md](MULTI_USER_PKI_AUTH.md). `oauth2-proxy`, in front of the app, sends the browser to Keycloak. With
-`TEST_SIGN_IN=pki`, Keycloak reads the user's certificate and sends the browser straight back. With
-`TEST_SIGN_IN=password`, the package types the username and password on Keycloak's login page. Before the first step
+`TEST_KEYCLOAK_SIGN_IN_METHOD=pki`, Keycloak reads the user's certificate and sends the browser straight back. With
+`TEST_KEYCLOAK_SIGN_IN_METHOD=password`, the package types the username and password on Keycloak's login page. Before the first step
 runs, the fixture waits up to 60 seconds for the user menu, the `visibleWhenSignedIn` locator in `fixtures.ts`.
 
 With `pki`, a test stops at once if Keycloak shows its login page, because that means Keycloak got no certificate. If

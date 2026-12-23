@@ -57,9 +57,9 @@ docker compose up -d --wait
 To turn it back on, do the same with `'request'`. Docker makes the Keycloak container again, which takes about 30
 seconds. The variable lasts as long as that PowerShell window: starting Docker from another one turns PKI back on.
 
-Then set `TEST_SIGN_IN` to match in each test repo's `.env`:
+Then set `TEST_KEYCLOAK_SIGN_IN_METHOD` to match in each test repo's `.env`:
 
-| PKI | `KEYCLOAK_CLIENT_AUTH` | `TEST_SIGN_IN` |
+| PKI | `KEYCLOAK_CLIENT_AUTH` | `TEST_KEYCLOAK_SIGN_IN_METHOD` |
 | --- | --- | --- |
 | On | `request`, or not set | `pki`, or not set |
 | Off | `none` | `password` |
@@ -68,7 +68,7 @@ If they don't match, sign-in usually fails:
 
 - **PKI on, with `password`:** Chrome and Edge hang here until the test times out, because Windows has certificates
   installed and Keycloak asks for one. A browser with no certificate to offer gets the login page and can sign in.
-- **PKI off, with `pki`:** every test stops at Keycloak's login page, with a message to check `TEST_SIGN_IN`.
+- **PKI off, with `pki`:** every test stops at Keycloak's login page, with a message to check `TEST_KEYCLOAK_SIGN_IN_METHOD`.
 
 ### On a new computer
 

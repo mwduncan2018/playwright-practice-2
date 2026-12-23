@@ -14,7 +14,7 @@ Update it in the same change, before the release, whenever one of these changes:
 | `Given`, `When`, `Then` and `After`, or the `ConsumerFixtures` and `FixturesOf` types behind them | `src/fixtures/steps.ts` |
 | `certificate()`: how it finds the file | `src/auth/certificate.ts` |
 | Keycloak's login page | `src/pages/keycloak.page.ts` |
-| The environment variables sign-in reads: `TEST_SIGN_IN`, `TEST_REUSE_SIGN_IN_MINUTES`, `TEST_KEYCLOAK_URL`, `TEST_CERTIFICATE_FOLDER`, `TEST_CERTIFICATE_PASSPHRASE` | `src/fixtures/users.ts`, `src/auth/certificate.ts`, `src/config/define-playwright-config.ts` |
+| The environment variables sign-in reads: `TEST_KEYCLOAK_SIGN_IN_METHOD`, `TEST_REUSE_SIGN_IN_MINUTES`, `TEST_KEYCLOAK_URL`, `TEST_CERTIFICATE_FOLDER`, `TEST_CERTIFICATE_PASSPHRASE` | `src/fixtures/users.ts`, `src/auth/certificate.ts`, `src/config/define-playwright-config.ts` |
 | What the package exports, such as `testWithUsers`, `Given` or `expect` | `src/index.ts` |
 | The way the consumer repos write their user fixtures | `playwright-super-catalog/fixtures.ts`, `playwright-super-portal/fixtures.ts` |
 

@@ -15,7 +15,7 @@ The package gives you:
 
 Signing in needs nothing more. The fixture goes to the app, and oauth2-proxy sends the browser to Keycloak. With PKI,
 Keycloak reads the certificate; without it, the fixture fills in Keycloak's login page. Either way, Keycloak sends the
-browser back signed in. `TEST_SIGN_IN` picks which, for the whole run. For a working example, see
+browser back signed in. `TEST_KEYCLOAK_SIGN_IN_METHOD` picks which, for the whole run. For a working example, see
 `playwright-super-catalog/fixtures.ts` and `playwright-super-portal/fixtures.ts`.
 
 ## Names in this example
@@ -26,7 +26,7 @@ The example uses this repo's names. Swap in yours:
 | --- | --- |
 | The package's npm name | `our-test-package` |
 | The app's address and the browser to run in | `TEST_APP_URL`, `TEST_BROWSER` |
-| How users sign in | `TEST_SIGN_IN`: `pki` or `password` |
+| How users sign in | `TEST_KEYCLOAK_SIGN_IN_METHOD`: `pki` or `password` |
 | How long tests share a sign-in | `TEST_REUSE_SIGN_IN_MINUTES` |
 | Keycloak's address, the certificate folder and the passphrase | `TEST_KEYCLOAK_URL`, `TEST_CERTIFICATE_FOLDER`, `TEST_CERTIFICATE_PASSPHRASE` |
 | Each user's password | `TEST_STANDARD_USER_PASSWORD`, `TEST_ADMIN_USER_PASSWORD` |
@@ -79,7 +79,7 @@ TEST_APP_URL=https://app.example.com/
 TEST_BROWSER=chromium
 
 # pki or password
-TEST_SIGN_IN=pki
+TEST_KEYCLOAK_SIGN_IN_METHOD=pki
 
 # Blank: every test signs in. A number of minutes: tests share a sign-in for that long
 TEST_REUSE_SIGN_IN_MINUTES=
@@ -95,7 +95,7 @@ TEST_ADMIN_USER_PASSWORD=the admin user's password
 ```
 
 - **`TEST_APP_URL` and `TEST_BROWSER`** are always needed. Without a browser, Playwright says "No tests found".
-- **`TEST_SIGN_IN`** matches how the environment's Keycloak signs people in. Leaving it out means `pki`, and a misspelled
+- **`TEST_KEYCLOAK_SIGN_IN_METHOD`** matches how the environment's Keycloak signs people in. Leaving it out means `pki`, and a misspelled
   value stops the run.
 - **For sign-in, an environment needs only its own group:** the certificate variables for `pki`, or the passwords for
   `password`. If one it needs is missing or blank, the test stops with a message that says what to set.
@@ -245,12 +245,12 @@ Other mistakes fail with an error of their own:
 | `ENOENT: no such file or directory` | The certificate's file name is wrong |
 | `Failed to load client certificate` | The passphrase is wrong |
 | `page.goto: net::ERR_HTTP2_PROTOCOL_ERROR` | Keycloak refused the certificate, such as one another CA signed |
-| `TEST_SIGN_IN must be pki or password` | `TEST_SIGN_IN` is misspelled |
+| `TEST_KEYCLOAK_SIGN_IN_METHOD must be pki or password` | `TEST_KEYCLOAK_SIGN_IN_METHOD` is misspelled |
 | `TEST_REUSE_SIGN_IN_MINUTES must be a number above 0, such as 10` | It's set to something else. Leave it blank for a sign-in in every test |
 | `User has no password. Set the password in .env` | A user the scenario asks for has a password variable that's missing or blank, or `fixtures.ts` reads a different one |
 | `Certificate settings are missing. …` | At least one of the three certificate variables the message names is missing or blank |
-| `User was not signed in by certificate. …` | Keycloak showed its login page, so it got no certificate. Either `TEST_SIGN_IN` is `pki` but this Keycloak has PKI off, or `TEST_KEYCLOAK_URL` is wrong |
-| `Fixture "adminUser" timeout of 90000ms exceeded`, with `page.goto: net::ERR_ABORTED` | Keycloak asked for a certificate, and the browser stopped there, as Chrome and Edge do on Windows with certificates installed. Either `TEST_SIGN_IN` is `password` but this Keycloak has PKI on, or `TEST_KEYCLOAK_URL` is wrong |
+| `User was not signed in by certificate. …` | Keycloak showed its login page, so it got no certificate. Either `TEST_KEYCLOAK_SIGN_IN_METHOD` is `pki` but this Keycloak has PKI off, or `TEST_KEYCLOAK_URL` is wrong |
+| `Fixture "adminUser" timeout of 90000ms exceeded`, with `page.goto: net::ERR_ABORTED` | Keycloak asked for a certificate, and the browser stopped there, as Chrome and Edge do on Windows with certificates installed. Either `TEST_KEYCLOAK_SIGN_IN_METHOD` is `password` but this Keycloak has PKI on, or `TEST_KEYCLOAK_URL` is wrong |
 
 The wait doesn't check who is signed in, only that someone is. A certificate or username listed under the wrong user
 shows up as a scenario failing, such as an admin user with no admin links.
