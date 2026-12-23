@@ -1,0 +1,211 @@
+# The local environment the Playwright tests run against: Keycloak, Super Catalog and Super Portal.
+#   Start:            docker compose up -d --build --wait
+#   Stop and reset:   docker compose down
+#   Turn PKI off:     set KEYCLOAK_CLIENT_AUTH=none, then start again
+# Users sign in with a client certificate (PKI), or with a username and password when PKI is off:
+# see pki/README.md.
+name: super-apps
+
+services:
+  certificates:
+    # Creates the test CA, Keycloak's HTTPS certificate and a .pfx per user in pki/certs, once.
+    # Later runs keep the files that are already there.
+    build: ./pki
+    image: super-apps-certificates:local
+    environment:
+      # Protects each user's .pfx file. Local test certificates only. Changing it later only affects
+      # new .pfx files: delete pki/certs to make them all again with the new passphrase.
+      CERTIFICATE_PASSPHRASE: ${CERTIFICATE_PASSPHRASE:-super-apps-test}
+    volumes:
+      - ./pki/certs:/certs
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    # start-dev keeps its database inside the container, which is fine for a local environment.
+    # --import-realm loads keycloak-realm.json when the container is created.
+    command: start-dev --import-realm
+    environment:
+      # The account for the admin console at https://localhost:8443/admin. Local use only.
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      # Browsers always reach Keycloak at this address, and it is the issuer in every token.
+      # Other containers (the app back ends) still call it over HTTP at http://keycloak:8080, which
+      # isn't published to this machine.
+      KC_HOSTNAME: https://localhost:8443
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HTTP_ENABLED: "true"
+      # HTTPS with the certificate from pki/certs.
+      KC_HTTPS_CERTIFICATE_FILE: /opt/keycloak/conf/pki/keycloak.crt
+      KC_HTTPS_CERTIFICATE_KEY_FILE: /opt/keycloak/conf/pki/keycloak.key
+      # PKI on (request): Keycloak asks every browser for a client certificate, and the super-apps
+      # realm signs the user in from it only if the test CA signed it (x509-cert-auth.casubjectdn in
+      # keycloak-realm.json). PKI off (none): it never asks, so everyone gets the username and
+      # password page. The admin console uses the admin password either way.
+      KC_HTTPS_CLIENT_AUTH: ${KEYCLOAK_CLIENT_AUTH:-request}
+      KC_TRUSTSTORE_PATHS: /opt/keycloak/conf/pki/ca.crt
+      # Readiness checks on the management port (9000, inside the container only), over plain HTTP.
+      KC_HEALTH_ENABLED: "true"
+      KC_HTTP_MANAGEMENT_SCHEME: http
+    ports:
+      # Bound to this machine only, so nothing else on the network can reach the admin console.
+      - "127.0.0.1:8443:8443"
+    volumes:
+      - ./keycloak-realm.json:/opt/keycloak/data/import/super-apps-realm.json:ro
+      # Only Keycloak's certificate and key and the CA certificate: never the CA key or users' files.
+      - ./pki/certs/keycloak:/opt/keycloak/conf/pki:ro
+    depends_on:
+      certificates:
+        condition: service_completed_successfully
+    healthcheck:
+      # The image has no curl, so bash asks the readiness endpoint itself and checks for HTTP 200.
+      test:
+        - CMD
+        - bash
+        - -c
+        - |-
+          exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r status <&3 && [[ $$status == *" 200 "* ]]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  super-catalog:
+    build: ./super-catalog
+    image: super-catalog:local
+    environment:
+      # Browsers reach Keycloak here, and tokens name it as their issuer.
+      KEYCLOAK_URL: https://localhost:8443
+      # The back end fetches Keycloak's signing keys across the Docker network.
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      KEYCLOAK_REALM: super-apps
+      KEYCLOAK_CLIENT_ID: super-catalog
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3001/api/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  super-catalog-proxy:
+    # Reverse proxy in front of Super Catalog: handles OIDC sign-in with
+    # Keycloak, stores the encrypted session in a cookie (_oauth2_proxy_catalog), and forwards the
+    # verified Keycloak access token to FastAPI via X-Forwarded-Access-Token. oauth2-proxy splits a
+    # cookie over 4,000 characters into _0 and _1; these sessions stay just under that.
+    # Uses an app-specific cookie name because localhost:3001 and localhost:3002 share a hostname.
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.8.1-alpine
+    command:
+      - --provider=keycloak-oidc
+      - --http-address=0.0.0.0:3001
+      - --upstream=http://super-catalog:3001
+      - --client-id=super-catalog
+      - --client-secret=super-catalog-local-secret
+      - --cookie-secret=super-catalog-local-cookie-key01
+      - --cookie-name=_oauth2_proxy_catalog
+      - --cookie-secure=false
+      - --cookie-samesite=lax
+      - --cookie-refresh=4m
+      - --cookie-expire=8h
+      - --email-domain=*
+      - --scope=openid email profile
+      - --code-challenge-method=S256
+      - --skip-provider-button=true
+      - --redirect-url=http://localhost:3001/oauth2/callback
+      - --oidc-issuer-url=https://localhost:8443/realms/super-apps
+      - --skip-oidc-discovery=true
+      - --login-url=https://localhost:8443/realms/super-apps/protocol/openid-connect/auth
+      - --redeem-url=http://keycloak:8080/realms/super-apps/protocol/openid-connect/token
+      - --oidc-jwks-url=http://keycloak:8080/realms/super-apps/protocol/openid-connect/certs
+      - --oidc-extra-audience=account
+      - --skip-claims-from-profile-url=true
+      - --pass-access-token=true
+      - --backend-logout-url=http://keycloak:8080/realms/super-apps/protocol/openid-connect/logout?id_token_hint={id_token}
+      - --skip-auth-route=^/signed-out$
+      - --skip-auth-route=^/assets/
+      - --skip-auth-route=^/favicon\.ico$
+      - --skip-auth-route=^/api/health$
+      - --skip-auth-route=^/config\.json$
+      - --api-route=^/api/
+      - --silence-ping-logging=true
+    ports:
+      - "127.0.0.1:3001:3001"
+    depends_on:
+      keycloak:
+        condition: service_healthy
+      super-catalog:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3001/ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+
+  super-portal:
+    build: ./super-portal
+    image: super-portal:local
+    environment:
+      KEYCLOAK_URL: https://localhost:8443
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      KEYCLOAK_REALM: super-apps
+      KEYCLOAK_CLIENT_ID: super-portal
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3002/api/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  super-portal-proxy:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.8.1-alpine
+    command:
+      - --provider=keycloak-oidc
+      - --http-address=0.0.0.0:3002
+      - --upstream=http://super-portal:3002
+      - --client-id=super-portal
+      - --client-secret=super-portal-local-secret
+      - --cookie-secret=super-portal--local-cookie-key01
+      - --cookie-name=_oauth2_proxy_portal
+      - --cookie-secure=false
+      - --cookie-samesite=lax
+      - --cookie-refresh=4m
+      - --cookie-expire=8h
+      - --email-domain=*
+      - --scope=openid email profile
+      - --code-challenge-method=S256
+      - --skip-provider-button=true
+      - --redirect-url=http://localhost:3002/oauth2/callback
+      - --oidc-issuer-url=https://localhost:8443/realms/super-apps
+      - --skip-oidc-discovery=true
+      - --login-url=https://localhost:8443/realms/super-apps/protocol/openid-connect/auth
+      - --redeem-url=http://keycloak:8080/realms/super-apps/protocol/openid-connect/token
+      - --oidc-jwks-url=http://keycloak:8080/realms/super-apps/protocol/openid-connect/certs
+      - --oidc-extra-audience=account
+      - --skip-claims-from-profile-url=true
+      - --pass-access-token=true
+      - --backend-logout-url=http://keycloak:8080/realms/super-apps/protocol/openid-connect/logout?id_token_hint={id_token}
+      - --skip-auth-route=^/signed-out$
+      - --skip-auth-route=^/assets/
+      - --skip-auth-route=^/favicon\.ico$
+      - --skip-auth-route=^/api/health$
+      - --skip-auth-route=^/config\.json$
+      - --api-route=^/api/
+      - --silence-ping-logging=true
+    ports:
+      - "127.0.0.1:3002:3002"
+    depends_on:
+      keycloak:
+        condition: service_healthy
+      super-portal:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3002/ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s

@@ -1,0 +1,39 @@
+{
+  "name": "our-test-package",
+  "version": "12.1.0",
+  "description": "What every Super Apps test repo shares: the Playwright config, run history reporter, sign-in through Keycloak with PKI or a password, base page objects and test data helpers",
+  "type": "commonjs",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./playwright.config": {
+      "types": "./dist/config/define-playwright-config.d.ts",
+      "default": "./dist/config/define-playwright-config.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "rimraf dist && tsc -p tsconfig.build.json",
+    "release": "npm run build && npm pack --pack-destination releases",
+    "typecheck": "tsc -p .",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@playwright/test": "^1.65.2",
+    "playwright-bdd": "^9.2.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "eslint": "^10.16.0",
+    "eslint-plugin-playwright": "^2.12.2",
+    "rimraf": "^6.1.4",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.75.0"
+  }
+}

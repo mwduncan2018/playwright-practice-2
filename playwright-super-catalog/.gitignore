@@ -1,0 +1,13 @@
+
+# Playwright
+node_modules/
+/test-results/
+/playwright-report/
+/playwright-history/
+/blob-report/
+/playwright/.cache/
+
+# playwright-bdd's generated spec files
+*.feature.spec.js
+
+.env
