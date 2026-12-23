@@ -106,7 +106,7 @@ A variable set in the shell overrides `.env`. A pipeline has no `.env`, so it mu
 | ---------------------- | ---------------------------------------------- | --------------------------------------------------- | -------------------------------- |
 | `TEST_APP_URL`         | The app's address, which `page.goto('/')` uses | A full URL, like `http://localhost:3001/`           | `page.goto('/')` doesn't work    |
 | `TEST_BROWSER`         | The browser to run in                          | `chromium`, `firefox`, `webkit`, `msedge`, `chrome` | "No tests found"                 |
-| `TEST_PARALLEL`        | Whether tests in the same file run at one time | `true` turns it on; anything else is off            | Off                              |
+| `TEST_FULLY_PARALLEL`  | Whether tests in the same file run at one time | `true` turns it on; anything else is off            | Off                              |
 | `TEST_RETRIES`         | How many times a failing test is retried       | A whole number                                      | `0`                              |
 | `TEST_WORKERS`         | How many tests run at once                     | A whole number, not a percentage                    | Half the CPU cores               |
 | `TEST_TRACE`           | When a test's trace is recorded and kept       | A trace mode, listed in `.env.example`              | `on-first-retry`                 |

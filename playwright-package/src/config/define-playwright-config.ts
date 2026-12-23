@@ -61,7 +61,7 @@ export function definePlaywrightConfig(repoDir: string): PlaywrightTestConfig {
     // Shared by every run, not one per run: each run's HTML report keeps its own copy of every trace and
     // screenshot. Two runs at the same time in this folder clear each other's test-results.
     outputDir: path.join(repoDir, 'test-results'),
-    fullyParallel: process.env.TEST_PARALLEL === 'true',
+    fullyParallel: process.env.TEST_FULLY_PARALLEL === 'true',
     retries: Number(process.env.TEST_RETRIES || 0),
     workers: Number(process.env.TEST_WORKERS) || undefined,
     forbidOnly: !!process.env.CI,
@@ -99,7 +99,7 @@ export function definePlaywrightConfig(repoDir: string): PlaywrightTestConfig {
     // so Playwright says "No tests found".
     projects: browser
       ? [
-          // The tests on shared accounts: fully parallel when TEST_PARALLEL is true.
+          // The tests on shared accounts: fully parallel when TEST_FULLY_PARALLEL is true.
           { name: browserName, use: browser, grepInvert: /@side-account/ },
           // The tests on side accounts change the user's own data, so they run one at a time.
           { name: 'side-accounts', use: browser, grep: /@side-account/, workers: 1 },
