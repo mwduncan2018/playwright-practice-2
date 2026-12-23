@@ -23,7 +23,7 @@ the `playwright-practice-2` repo.
 One environment variable, `TEST_KEYCLOAK_SIGN_IN_METHOD`, picks `pki` or `password` for the whole run, because it depends on the
 environment, not on the test. The features, steps and page objects are the same either way.
 
-Every test signs its users in, unless `TEST_REUSE_SIGN_IN_MINUTES` is set. Then tests that run in the same Playwright
+Every test signs its users in, unless `TEST_SESSION_REUSE_MINUTES` is set. Then tests that run in the same Playwright
 worker share a sign-in: see "Reusing a sign-in" below.
 
 ## 1. Find out first
@@ -42,7 +42,7 @@ worker share a sign-in: see "Reusing a sign-in" below.
 | Is Keycloak's HTTPS certificate trusted by the test machines? | If not, the config needs `use.ignoreHTTPSErrors: true` |
 | Which Playwright version do the repos use? | `clientCertificates` needs Playwright 1.46 or later |
 | Does Keycloak limit how many sessions one user can have at once? | Every test signs its users in afresh, so tests running at the same time sign the same account in many times. With a limit, run fewer tests at once, give them different accounts, or reuse sign-ins. |
-| Is signing in slow enough that tests should share a sign-in? | `TEST_REUSE_SIGN_IN_MINUTES`, after the checks in "Before you turn on reuse" below |
+| Is signing in slow enough that tests should share a sign-in? | `TEST_SESSION_REUSE_MINUTES`, after the checks in "Before you turn on reuse" below |
 
 ## 2. This repo's names, and yours
 
@@ -50,7 +50,7 @@ worker share a sign-in: see "Reusing a sign-in" below.
 | --- | --- | --- |
 | The package's npm name | `our-test-package` | |
 | How users sign in | `TEST_KEYCLOAK_SIGN_IN_METHOD`: `pki` or `password` | |
-| How long tests share a sign-in | `TEST_REUSE_SIGN_IN_MINUTES`, or not set | |
+| How long tests share a sign-in | `TEST_SESSION_REUSE_MINUTES`, or not set | |
 | Each user's password | `TEST_ADMIN_USER_PASSWORD` and so on, read in each consumer's `fixtures.ts` | |
 | Keycloak's address | `TEST_KEYCLOAK_URL` | |
 | The certificate folder, relative to a consumer repo | `TEST_CERTIFICATE_FOLDER` | |
@@ -207,8 +207,8 @@ export function testWithUsers<UserName extends string, PageObjects>(options: Use
   // Without this, a misspelled value would quietly mean pki.
   if (!['pki', 'password'].includes(process.env.TEST_KEYCLOAK_SIGN_IN_METHOD || 'pki')) throw new Error('TEST_KEYCLOAK_SIGN_IN_METHOD must be pki or password');
   const signInWithPassword = process.env.TEST_KEYCLOAK_SIGN_IN_METHOD === 'password';
-  const reuseMinutes = Number(process.env.TEST_REUSE_SIGN_IN_MINUTES || 0);
-  if (process.env.TEST_REUSE_SIGN_IN_MINUTES && !(reuseMinutes > 0)) throw new Error('TEST_REUSE_SIGN_IN_MINUTES must be a number above 0, such as 10');
+  const reuseMinutes = Number(process.env.TEST_SESSION_REUSE_MINUTES || 0);
+  if (process.env.TEST_SESSION_REUSE_MINUTES && !(reuseMinutes > 0)) throw new Error('TEST_SESSION_REUSE_MINUTES must be a number above 0, such as 10');
   // Each worker is a process of its own that runs one test at a time, so two tests never use a saved session at once.
   const savedSessions = new Map<string, SavedSession>();
   const userFixtures: Record<string, unknown> = {};
@@ -328,7 +328,7 @@ you left out `scenarioContext`.
 
 ### Reusing a sign-in
 
-Reuse is off by default, and every test signs in. Where signing in is slow, a team can set `TEST_REUSE_SIGN_IN_MINUTES`
+Reuse is off by default, and every test signs in. Where signing in is slow, a team can set `TEST_SESSION_REUSE_MINUTES`
 to a number of minutes, after the checks in "Before you turn on reuse" below. The code is all in `users.ts`, so consumers
 change nothing else.
 
@@ -504,7 +504,7 @@ checking and autocomplete for these functions.
 4. **The other way to sign in:** run that scenario again in an environment that uses it, with `TEST_KEYCLOAK_SIGN_IN_METHOD` changed.
 5. **Then the rest:** more users, then more scenarios.
 6. **Reusing sign-ins, if signing in is slow:** once everything passes without it, go through "Before you turn on
-   reuse" above, then set `TEST_REUSE_SIGN_IN_MINUTES`.
+   reuse" above, then set `TEST_SESSION_REUSE_MINUTES`.
 
 ## 5. Commands, with Yarn
 
@@ -533,8 +533,8 @@ yarn playwright test --grep "@smoke"
 | `page.goto: net::ERR_HTTP2_PROTOCOL_ERROR` | Keycloak refused the certificate, such as one another CA signed |
 | `adminUser is signed in.` failed | Sign-in didn't finish within 60 seconds. Open the failure's trace in the HTML report: "Invalid username or password." means one of those is wrong, oauth2-proxy's error page means the proxy failed, the app's own page means the app refused the user, and a confirmation page means `testWithUsers()` needs to select Continue. If the app is signed in, `visibleWhenSignedIn` names the wrong locator. |
 | `TEST_KEYCLOAK_SIGN_IN_METHOD must be pki or password` | `TEST_KEYCLOAK_SIGN_IN_METHOD` is misspelled |
-| `TEST_REUSE_SIGN_IN_MINUTES must be a number above 0, such as 10` | Give it a number of minutes, or leave it blank for a sign-in in every test |
-| A test gets 401 errors or is sent to Keycloak partway through, with `TEST_REUSE_SIGN_IN_MINUTES` set | The session or its access token ran out during the test: turn reuse off, and check the limits in "Before you turn on reuse" |
+| `TEST_SESSION_REUSE_MINUTES must be a number above 0, such as 10` | Give it a number of minutes, or leave it blank for a sign-in in every test |
+| A test gets 401 errors or is sent to Keycloak partway through, with `TEST_SESSION_REUSE_MINUTES` set | The session or its access token ran out during the test: turn reuse off, and check the limits in "Before you turn on reuse" |
 | `User has no password. …` | A user the scenario asks for has a password variable that's missing or blank, or the consumer's `fixtures.ts` reads a different one |
 | `Certificate settings are missing. …` | Keycloak's address, the certificate folder or the passphrase is missing or blank |
 | `User was not signed in by certificate. …` | Keycloak showed its login page, so it got no certificate: `TEST_KEYCLOAK_SIGN_IN_METHOD` is `pki` where PKI is off, or `TEST_KEYCLOAK_URL` is wrong |

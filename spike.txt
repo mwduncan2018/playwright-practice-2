@@ -120,7 +120,7 @@ The framework controls the full sign-in lifecycle. By default, each test signs i
 |---|---|
 | Authenticating before every test | The default |
 | Cleaning up browser contexts | Every context is closed when its scenario ends, with or without reuse |
-| Caching sessions | With `TEST_REUSE_SIGN_IN_MINUTES` set, each worker keeps each user's cookies in memory |
+| Caching sessions | With `TEST_SESSION_REUSE_MINUTES` set, each worker keeps each user's cookies in memory |
 | Reusing authentication between tests | Later tests in that worker start in a new context with those cookies |
 | Refreshing sessions | When a test starts, a session older than the setting is replaced by a new sign-in. So is one that oauth2-proxy no longer accepts |
 

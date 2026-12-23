@@ -171,7 +171,7 @@ These are the sign-in details this local environment uses. Another environment m
 | Only Keycloak's address asks for the certificate | The other address goes in `newCertificateContext()` in `playwright-package` |
 | With PKI off, Keycloak never asks the browser for a certificate | Password sign-in may hang before the login page, as it does here with PKI on |
 | A certificate's common name is the username | Each test repo's `fixtures.ts` needs that environment's certificate file names and usernames, and its `support/accounts.ts` the usernames and names; nothing else changes |
-| oauth2-proxy renews the session after 4 minutes and its cookie lasts 8 hours (its defaults are no renewal and 7 days); Keycloak keeps its defaults: 5-minute access tokens, sessions that end after 30 idle minutes or 10 hours, refresh tokens that can be used more than once | How high `TEST_REUSE_SIGN_IN_MINUTES` can be |
+| oauth2-proxy renews the session after 4 minutes and its cookie lasts 8 hours (its defaults are no renewal and 7 days); Keycloak keeps its defaults: 5-minute access tokens, sessions that end after 30 idle minutes or 10 hours, refresh tokens that can be used more than once | How high `TEST_SESSION_REUSE_MINUTES` can be |
 | API calls go to the app's own address with `Authorization: Bearer`, but the back end uses the token the proxy forwards, so a stale or wrong Bearer token has no effect | A page left open past its token's lifetime, or a test that calls the API with an old token, gets 401s |
 | After a 401 a page signs in again by itself; this was made up for these apps | A session problem these apps hide fails the test there |
 | Signing out ends the Keycloak session behind the scenes and lands on "You're signed out" | Nothing: no test signs out |

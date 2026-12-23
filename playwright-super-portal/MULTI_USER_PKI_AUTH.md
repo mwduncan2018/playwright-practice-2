@@ -7,7 +7,7 @@ Keycloak, with client certificates (PKI) or passwords, why it works this way, an
 
 Every user in a scenario is a fixture built fresh for that scenario: a browser context of its own,
 signed in by the user's certificate or password. By default every test signs in for itself, and nothing is saved between
-tests. `TEST_REUSE_SIGN_IN_MINUTES` lets tests in the same worker share a sign-in: see "Reusing a sign-in" below.
+tests. `TEST_SESSION_REUSE_MINUTES` lets tests in the same worker share a sign-in: see "Reusing a sign-in" below.
 
 Two well-known patterns describe it:
 
@@ -89,7 +89,7 @@ The whole suite passes with 8 workers running fully in parallel.
 ## Reusing a sign-in
 
 Signing in takes a second or two here, so every test does it. Where it's slow, a team can set
-`TEST_REUSE_SIGN_IN_MINUTES` to a number of minutes, after checking its own environment's limits. Then:
+`TEST_SESSION_REUSE_MINUTES` to a number of minutes, after checking its own environment's limits. Then:
 
 - **Each worker signs a user in once** and keeps the user's cookies in memory. Later tests in that worker open a new
   browser context with those cookies in it. Every cookie carries over, not only the sign-in ones. What's in the browser's
@@ -139,7 +139,7 @@ if one of these turns up in an environment you test:
 - **A certificate file won't load even with the right passphrase:** older tools export `.pfx` and
   `.p12` files with encryption that current Node no longer reads. Export the file again with AES
   encryption.
-- **Keycloak limits sessions per user,** or signing in is slow there: consider `TEST_REUSE_SIGN_IN_MINUTES`. It makes far
+- **Keycloak limits sessions per user,** or signing in is slow there: consider `TEST_SESSION_REUSE_MINUTES`. It makes far
   fewer sessions, but each worker still has its own for each user. After a renewal the old session also stays open until
   it times out, so on this stack, with 10 minutes, a worker can have about four open per user.
 - **Many tests change a user's own data:** move from the single side account to an account pool, one

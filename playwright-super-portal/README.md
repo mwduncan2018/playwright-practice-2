@@ -113,7 +113,7 @@ A variable set in the shell overrides `.env`. A pipeline has no `.env`, so it mu
 | `TEST_TRACE`           | When a test's trace is recorded and kept       | A trace mode, listed in `.env.example`              | `on-first-retry`                 |
 | `TEST_HISTORY_KEEP`    | How many local runs `playwright-history` keeps | A whole number                                      | `20`                             |
 | `TEST_KEYCLOAK_SIGN_IN_METHOD` | How users sign in to Keycloak                  | `pki` or `password`                                 | `pki`                            |
-| `TEST_REUSE_SIGN_IN_MINUTES` | How long tests in the same worker share a sign-in | A number of minutes, such as `10`        | Every test signs in              |
+| `TEST_SESSION_REUSE_MINUTES` | How long tests in the same worker share a sign-in | A number of minutes, such as `10`        | Every test signs in              |
 | `TEST_KEYCLOAK_URL`    | Keycloak's address, which asks for certificates | A full URL, like `https://localhost:8443`          | Signing in with `pki` fails      |
 | `TEST_CERTIFICATE_FOLDER` | The folder of the accounts' `.p12` files    | A path from this folder: `certs`                     | Signing in with `pki` fails      |
 | `TEST_CERTIFICATE_PASSPHRASE` | The passphrase of the `.p12` files      | The local one is in `.env.example`                  | Signing in with `pki` fails      |
@@ -313,7 +313,7 @@ the API.
 ## Signing in
 
 Each user signs in on demand in a fresh browser context of their own. By default every test signs in, and nothing is
-saved between tests. Where signing in is slow, `TEST_REUSE_SIGN_IN_MINUTES` lets tests in the same worker share a sign-in:
+saved between tests. Where signing in is slow, `TEST_SESSION_REUSE_MINUTES` lets tests in the same worker share a sign-in:
 see "Reusing a sign-in" in [MULTI_USER_PKI_AUTH.md](MULTI_USER_PKI_AUTH.md). `oauth2-proxy`, in front of the app, sends the browser to Keycloak. With
 `TEST_KEYCLOAK_SIGN_IN_METHOD=pki`, Keycloak reads the user's certificate and sends the browser straight back. With
 `TEST_KEYCLOAK_SIGN_IN_METHOD=password`, the package types the username and password on Keycloak's login page. Before the first step

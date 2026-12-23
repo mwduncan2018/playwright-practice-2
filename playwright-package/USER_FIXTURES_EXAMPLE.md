@@ -27,7 +27,7 @@ The example uses this repo's names. Swap in yours:
 | The package's npm name | `our-test-package` |
 | The app's address and the browser to run in | `TEST_APP_URL`, `TEST_BROWSER` |
 | How users sign in | `TEST_KEYCLOAK_SIGN_IN_METHOD`: `pki` or `password` |
-| How long tests share a sign-in | `TEST_REUSE_SIGN_IN_MINUTES` |
+| How long tests share a sign-in | `TEST_SESSION_REUSE_MINUTES` |
 | Keycloak's address, the certificate folder and the passphrase | `TEST_KEYCLOAK_URL`, `TEST_CERTIFICATE_FOLDER`, `TEST_CERTIFICATE_PASSPHRASE` |
 | Each user's password | `TEST_STANDARD_USER_PASSWORD`, `TEST_ADMIN_USER_PASSWORD` |
 | The page object with the signed-in user menu | `NavbarPage`, with `userMenuButton` |
@@ -82,7 +82,7 @@ TEST_BROWSER=chromium
 TEST_KEYCLOAK_SIGN_IN_METHOD=pki
 
 # Blank: every test signs in. A number of minutes: tests share a sign-in for that long
-TEST_REUSE_SIGN_IN_MINUTES=
+TEST_SESSION_REUSE_MINUTES=
 
 # For pki
 TEST_KEYCLOAK_URL=https://keycloak.example.com
@@ -99,7 +99,7 @@ TEST_ADMIN_USER_PASSWORD=the admin user's password
   value stops the run.
 - **For sign-in, an environment needs only its own group:** the certificate variables for `pki`, or the passwords for
   `password`. If one it needs is missing or blank, the test stops with a message that says what to set.
-- **`TEST_REUSE_SIGN_IN_MINUTES`** is for environments where signing in is slow. Leave it blank until you've gone through
+- **`TEST_SESSION_REUSE_MINUTES`** is for environments where signing in is slow. Leave it blank until you've gone through
   "Before you turn on reuse" in [CERTIFICATE_SIGN_IN_GUIDE.md](CERTIFICATE_SIGN_IN_GUIDE.md) for that environment.
 - **`TEST_CERTIFICATE_FOLDER`** is relative to the repo: the package's config turns it into a full path.
 
@@ -246,7 +246,7 @@ Other mistakes fail with an error of their own:
 | `Failed to load client certificate` | The passphrase is wrong |
 | `page.goto: net::ERR_HTTP2_PROTOCOL_ERROR` | Keycloak refused the certificate, such as one another CA signed |
 | `TEST_KEYCLOAK_SIGN_IN_METHOD must be pki or password` | `TEST_KEYCLOAK_SIGN_IN_METHOD` is misspelled |
-| `TEST_REUSE_SIGN_IN_MINUTES must be a number above 0, such as 10` | It's set to something else. Leave it blank for a sign-in in every test |
+| `TEST_SESSION_REUSE_MINUTES must be a number above 0, such as 10` | It's set to something else. Leave it blank for a sign-in in every test |
 | `User has no password. Set the password in .env` | A user the scenario asks for has a password variable that's missing or blank, or `fixtures.ts` reads a different one |
 | `Certificate settings are missing. …` | At least one of the three certificate variables the message names is missing or blank |
 | `User was not signed in by certificate. …` | Keycloak showed its login page, so it got no certificate. Either `TEST_KEYCLOAK_SIGN_IN_METHOD` is `pki` but this Keycloak has PKI off, or `TEST_KEYCLOAK_URL` is wrong |

@@ -12,7 +12,7 @@
   "license": "ISC",
   "type": "commonjs",
   "devDependencies": {
-    "our-test-package": "file:../playwright-package/releases/our-test-package-14.0.0.tgz",
+    "our-test-package": "file:../playwright-package/releases/our-test-package-15.0.0.tgz",
     "@types/node": "^26.6.6",
     "eslint": "^10.15.0",
     "eslint-plugin-playwright": "^2.12.2",

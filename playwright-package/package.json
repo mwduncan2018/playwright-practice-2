@@ -1,6 +1,6 @@
 {
   "name": "our-test-package",
-  "version": "14.0.0",
+  "version": "15.0.0",
   "description": "What every Super Apps test repo shares: the Playwright config, run history reporter, sign-in through Keycloak with PKI or a password, base page objects and test data helpers",
   "type": "commonjs",
   "main": "dist/index.js",
