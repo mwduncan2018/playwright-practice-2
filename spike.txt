@@ -1,0 +1,180 @@
+# Investigate exportable parameterized fixtures: findings
+
+## Recommendation
+
+The package exports one function, `testWithUsers()`. Each consumer passes in its users and page objects, and gets back a Playwright `test` with one signed-in fixture per user. The package handles the full sign-in lifecycle, and one environment variable picks PKI or username and password. By default every test signs in. A second variable can let tests reuse a session where signing in is slow.
+
+## 1. Best practices
+
+**Publishing a reusable package**
+- **Publish compiled JavaScript with type declarations**, so consumers get type checking and autocomplete.
+- **Use semantic versioning.** A change that breaks consumers is a major version. Below 1.0.0, consumers should expect anything to change.
+- **Publish only the built files**, using `files` in `package.json`.
+- **Try each release in one consumer** before the others upgrade, and write release notes for breaking changes.
+- **Include Playwright and playwright-bdd as regular dependencies.** Consumers then install one package and all use the same versions. Plugins often use peer dependencies instead, but every consumer would then have to manage those versions itself. Consumers must not add their own copy, because two copies of Playwright cause errors.
+
+**Exporting fixtures and utilities**
+- Export everything consumers need from one entry point: `testWithUsers`, `Given`, `When`, `Then`, `After`, `expect`, the base page object, test data helpers and common Playwright types.
+- Export the shared Playwright config from a second entry point.
+
+**Supporting customization**
+- Consumers pass in what differs, such as users and page objects. They never copy or edit package code.
+- Consumers add their own fixtures with Playwright's `.extend()`.
+
+**Structuring exports**
+- Use the `exports` field in `package.json` to define what is public, with `types` listed first in each entry.
+- Keep internal code private, such as the certificate code and Keycloak's login page object. It can then change without breaking consumers.
+
+## 2. Fixture design
+
+**Options considered**
+
+| Option | Result |
+|---|---|
+| Fixed users or roles in the package | Rejected: the package can't know every app's users |
+| Playwright option fixtures, set in the config | Good for fixed settings, but each consumer couldn't name its own users |
+| Export helpers and let consumers write the fixtures | Rejected: every consumer repeats the sign-in code |
+| **A function that builds the fixtures** | **Recommended:** the package owns the logic, and consumers supply the data |
+
+**Defined within the package:** `testWithUsers()` creates one fixture per user. Each fixture opens a separate browser context, creates the page objects, signs the user in, hands the user to the steps, then closes the context. Playwright only runs the fixtures a scenario asks for.
+
+**Exported to consumers:** as `testWithUsers()`, plus ready-made `Given`, `When` and `Then`. Consumers don't call `createBdd` themselves.
+
+**Parameterized and configured**
+
+| What | Where it's set |
+|---|---|
+| Users, certificate file names and usernames | The consumer's `fixtures.ts` |
+| Page objects | The consumer's `fixtures.ts` |
+| How to tell that someone is signed in | `visibleWhenSignedIn` in `fixtures.ts` |
+| Sign-in method, addresses and certificate folder | Environment variables |
+| Whether tests reuse a session, and for how many minutes | Environment variable |
+| Passwords and the certificate passphrase | Environment variables, masked in pipelines |
+
+**Extended by consumers**
+
+| Need | How |
+|---|---|
+| Add an app-specific fixture | `.extend()` on the returned `test` |
+| Add a user or page object | Add a line to `fixtures.ts` |
+| Create a page object that needs more than the page | Pass a function instead of a class |
+| Change how one user works | Override that user's fixture with `.extend()` |
+
+**Example: the main file a consumer writes**
+
+```ts
+import { type FixturesOf, testWithUsers } from 'our-test-package';
+
+import { NavbarPage } from './pages/navbar.page';
+
+export const test = testWithUsers({
+  users: {
+    standardUser: { certificate: 'Test User T001.p12', username: 'standard1', password: process.env.TEST_STANDARD_USER_PASSWORD },
+    adminUser: { certificate: 'Test Admin T001.p12', username: 'admin1', password: process.env.TEST_ADMIN_USER_PASSWORD },
+  },
+  pageObjects: {
+    navbarPage: NavbarPage,
+  },
+  visibleWhenSignedIn: (user) => user.navbarPage.userMenuButton,
+});
+
+declare module 'our-test-package' {
+  interface ConsumerFixtures extends FixturesOf<typeof test> {}
+}
+```
+
+A step then asks for a user who is already signed in:
+
+```ts
+When('the admin user opens the Products page', async ({ adminUser }) => {
+  await adminUser.navbarPage.productsLink.click();
+});
+```
+
+## 3. Authentication
+
+**Preferred approach:** authentication happens inside each user fixture, before the scenario's first step.
+
+1. The fixture opens a browser context. For PKI, it attaches the user's certificate, which is offered only to Keycloak.
+2. It goes to the app, which redirects to Keycloak.
+3. With `TEST_SIGN_IN=pki`, Keycloak signs the user in from the certificate. With `TEST_SIGN_IN=password`, the fixture fills in Keycloak's login page.
+4. It waits until the app shows that someone is signed in, then hands the user to the steps.
+
+**How this meets the key requirements**
+
+| Requirement | How it's met |
+|---|---|
+| Authentication is encapsulated in fixtures | All sign-in code is in the package's user fixtures |
+| Consumers receive an authenticated session | Each user arrives signed in, in their own browser context |
+| Authentication is transparent to consumers | Features, steps and page objects are the same for both methods |
+
+- **Several users:** one scenario can use several signed-in users at once.
+- **Mistakes in settings:** a missing password or certificate setting, or a misspelled sign-in method, stops with a message that says what to fix.
+- **Secrets:** encrypted certificates can be stored in the consumer's repo. Passphrases and passwords never are.
+
+### Sign-in lifecycle and session reuse (proposed)
+
+The framework controls the full sign-in lifecycle. By default, each test signs in and its browser context is cleaned up afterward. A setting lets teams reuse a session between tests within the same Playwright worker, and the framework renews the session before it gets too old.
+
+| Lifecycle item | How it's handled |
+|---|---|
+| Authenticating before every test | The default |
+| Cleaning up browser contexts | Every context is closed when its scenario ends, with or without reuse |
+| Caching sessions | With `TEST_REUSE_SIGN_IN_MINUTES` set, each worker keeps each user's cookies in memory |
+| Reusing authentication between tests | Later tests in that worker start in a new context with those cookies |
+| Refreshing sessions | When a test starts, a session older than the setting is replaced by a new sign-in. So is one that oauth2-proxy no longer accepts |
+
+- **Turning it on:** reuse is off by default. Each team turns it on after checking its own environment's session limits. The framework doesn't need to know those limits. Its guide gives teams a checklist and one rule for choosing the minutes, and a team that doesn't know its limits leaves reuse off.
+- **Kubernetes:** this works the same in pods, because each worker keeps its own sessions in memory. Pods need no shared storage, and sessions aren't shared between pods or pipeline runs. When a run starts, Keycloak gets up to pods × workers × users sign-ins at once.
+- **What can still fail a test:** someone ends the session from outside, such as by restarting Keycloak, or one test runs longer than the session has left. A session ended in Keycloak can look fine when a test starts, until oauth2-proxy next checks it. The framework doesn't sign in again during a test, because that reloads the page and loses what was typed.
+- **What carries over:** cookies only. An app that keeps its sign-in in the browser's storage, and doesn't fill it in again when a page loads, would need extra work in the package.
+- **Trade-off:** tests that share a session are less independent, but signing in can take over 30 seconds. That's why reuse is a setting and not the default.
+
+**Not covered:** one-time codes and testing sign-out.
+
+## 4. Consumer setup
+
+| File | What the consumer provides |
+|---|---|
+| `package.json` | The package, plus TypeScript and Node types for type checking |
+| `playwright.config.ts` | Two lines that call the package's config |
+| `tsconfig.json` | Standard TypeScript settings |
+| `.env`, or pipeline variables | Addresses, sign-in method, passphrase and passwords, and optionally how long tests reuse a session |
+| `certs/` | One certificate per user, for PKI |
+| `fixtures.ts` | Users, page objects and `visibleWhenSignedIn` |
+
+After that, consumers write only features, steps and page objects.
+
+## 5. Adding another authentication method
+
+1. Add a new value for `TEST_SIGN_IN`.
+2. Add that method's sign-in code to the package's user fixture.
+3. Release a new version.
+
+Consumers upgrade and change the setting. They edit `fixtures.ts` only if the new method needs extra information about each user. Features, steps and page objects don't change.
+
+## 6. Acceptance criteria
+
+| Criterion | Status |
+|---|---|
+| 1. Publishing best practices documented | Done: section 1 |
+| 2. Fixture architecture proposed | Done: section 2 |
+| 3. Authentication fixture pattern proposed | Done: section 3 |
+| 4. Consumer setup minimized and defined | Done: section 4 |
+| 5. Supports extension and multiple authentication methods | Done: sections 2 and 5 |
+| 6. Stakeholders agree on a path forward | **Open:** needs the decisions below |
+
+**Decisions for stakeholders**
+1. Use `testWithUsers()` as the standard way to create user fixtures.
+2. Choose the sign-in method with one environment variable per run.
+3. Sign in for every test by default, with session reuse within a worker as an option. Sessions aren't shared between pods or pipeline runs.
+4. Have the package supply Playwright and playwright-bdd, so consumers get new versions by upgrading the package.
+
+## References
+- [Playwright: fixtures](https://playwright.dev/docs/test-fixtures)
+- [Playwright: parameterizing tests](https://playwright.dev/docs/test-parameterize)
+- [Playwright: authentication](https://playwright.dev/docs/auth)
+- [Playwright: client certificates](https://playwright.dev/docs/api/class-testoptions#test-options-client-certificates)
+- [Node.js: package exports](https://nodejs.org/api/packages.html)
+- [TypeScript: publishing type declarations](https://www.typescriptlang.org/docs/handbook/declaration-files/publishing.html)
+- [Semantic versioning](https://semver.org/)
